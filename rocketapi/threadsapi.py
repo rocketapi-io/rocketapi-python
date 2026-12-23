@@ -28,7 +28,7 @@ class ThreadsAPI(RocketAPI):
         if response["status"] == "done":
             if (
                 response["response"]["status_code"] == 200
-                and response["response"]["content_type"] == "application/json"
+                and str(response["response"].get("content_type") or "").startswith("application/json")
             ):
                 return response["response"]["body"]
             elif response["response"]["status_code"] == 404:

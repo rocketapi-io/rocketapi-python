@@ -34,7 +34,7 @@ class InstagramAPI(RocketAPI):
 
             if (
                 response["response"]["status_code"] == 200
-                and response["response"]["content_type"] == "application/json"
+                and str(response["response"].get("content_type") or "").startswith("application/json")
             ):
                 return response["response"]["body"]
             elif response["response"]["status_code"] == 404:
@@ -84,7 +84,7 @@ class InstagramAPI(RocketAPI):
         Args:
             username (str): Username
 
-        For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_info
+        For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_web_profile_info
         """
         return self.get_web_profile_info(username)
 
@@ -150,7 +150,7 @@ class InstagramAPI(RocketAPI):
             payload["max_id"] = max_id
         return self.request("instagram/user/get_media_by_username", payload)
 
-    def get_user_clips(self, user_id, count=12, max_id=None):
+    def get_user_clips(self, user_id, count=12, max_id=None, order=None):
         """
         Retrieve user clips (videos from "Reels" section) by id.
 
@@ -158,6 +158,7 @@ class InstagramAPI(RocketAPI):
             user_id (int): User id
             count (int): Number of media to retrieve (max: 12)
             max_id (str): Use for pagination
+            order (int): Sort order: 0 - latest (default), 1 - most viewed
 
         You can use the `max_id` parameter to paginate through the media (take from the `max_id` (!) field of the response).
 
@@ -166,10 +167,14 @@ class InstagramAPI(RocketAPI):
         payload = {"id": user_id, "count": count}
         if max_id is not None:
             payload["max_id"] = max_id
+        if order is not None:
+            payload["order"] = order
         return self.request("instagram/user/get_clips", payload)
 
     def get_user_guides(self, user_id, max_id=None):
         """
+        DEPRECATED - IG has removed guides, so this method no longer returns data.
+
         Retrieve user guides by id.
 
         Args:
@@ -203,13 +208,30 @@ class InstagramAPI(RocketAPI):
             payload["max_id"] = max_id
         return self.request("instagram/user/get_tags", payload)
 
-    def get_user_following(self, user_id, count=12, max_id=None):
+    def get_user_longform(self, user_id, max_id=None):
+        """
+        Retrieve user long-form videos (the "Features" tab of the profile, media with `product_type=longform`) by id.
+
+        Args:
+            user_id (int): User id
+            max_id (str): Use for pagination
+
+        You can use the `max_id` parameter to paginate through the media (take from the `next_max_id` field of the response).
+
+        For more information, see documentation: https://docs.rocketapi.io/api/instagram/user/get_longform
+        """
+        payload = {"id": user_id}
+        if max_id is not None:
+            payload["max_id"] = max_id
+        return self.request("instagram/user/get_longform", payload)
+
+    def get_user_following(self, user_id, count=50, max_id=None):
         """
         Retrieve user following by user id.
 
         Args:
             user_id (int): User id
-            count (int): Number of users to return (max: 200)
+            count (int): Number of users to return (max: 50)
             max_id (str): Use for pagination
 
         You can use the `max_id` parameter to paginate through following (take from the `next_max_id` field of the response).
@@ -235,7 +257,7 @@ class InstagramAPI(RocketAPI):
             "instagram/user/get_following", {"id": user_id, "query": query}
         )
 
-    def get_user_followers(self, user_id, count=12, max_id=None):
+    def get_user_followers(self, user_id, count=50, max_id=None):
         """
         Retrieve user followers by user id.
 
@@ -349,7 +371,7 @@ class InstagramAPI(RocketAPI):
 
     def get_media_likes_by_shortcode(self, shortcode):
         """
-        Retrieve up to 1000 media likes by media shortcode.
+        Retrieve up to 100-200 media likes by media shortcode.
 
         Args:
             shortcode (str): Media shortcode
@@ -363,7 +385,7 @@ class InstagramAPI(RocketAPI):
 
     def get_media_likes(self, shortcode, count=12, max_id=None):
         """
-        Retrieve up to 1000 media likes by media shortcode.
+        Retrieve up to 100-200 media likes by media shortcode.
         This is an alias for get_media_likes_by_shortcode.
 
         Note: The parameters count and max_id are kept for backward compatibility but are no longer supported.
@@ -382,7 +404,7 @@ class InstagramAPI(RocketAPI):
 
     def get_media_likes_by_id(self, media_id):
         """
-        Retrieve up to 1000 media likes by media id.
+        Retrieve up to 100-200 media likes by media id.
 
         Args:
             media_id (int): Media id
@@ -403,7 +425,7 @@ class InstagramAPI(RocketAPI):
             media_id (int): Media id
             can_support_threading (bool): Set `False` if you want chronological order
             min_id (str): Use for pagination
-            order (int): Comments order: 0 - popular (default), 1 - most recent, 2 - verified. Requires `can_support_threading` to be `True`
+            order (int): Comments order: 0 - popular (default), 1 - most recent, 2 - verified, 3 - questions only, 4 - by commenter's follower count. Requires `can_support_threading` to be `True`
 
         You can use the `min_id` parameter to paginate through comments (take from the `next_min_id` field of the response).
 
@@ -412,8 +434,8 @@ class InstagramAPI(RocketAPI):
         if order is not None:
             if not can_support_threading:
                 raise ValueError("order requires can_support_threading to be True")
-            if order not in (0, 1, 2):
-                raise ValueError("order must be 0, 1 or 2")
+            if order not in (0, 1, 2, 3, 4):
+                raise ValueError("order must be 0, 1, 2, 3 or 4")
         payload = {"id": media_id, "can_support_threading": can_support_threading}
         if min_id is not None:
             payload["min_id"] = min_id
@@ -458,6 +480,8 @@ class InstagramAPI(RocketAPI):
 
     def get_guide_info(self, guide_id):
         """
+        DEPRECATED - IG has removed guides, so this method no longer returns data.
+
         Retrieve guide information by guide id.
 
         Args:
@@ -516,23 +540,22 @@ class InstagramAPI(RocketAPI):
         """
         Retrieve hashtag media by hashtag name.
 
+        Note: The parameters page and tab are kept for backward compatibility but are no longer used.
+
         Args:
             name (str): Hashtag name
-            page (int): Page number
+            page (int): DEPRECATED - No longer used
             max_id (str): Use for pagination
-            tab (str): Tab name: recent, top, or clips (default: recent)
+            tab (str): DEPRECATED - No longer used (IG removed hashtag tabs)
 
-        In order to use pagination, you need to use both the `max_id` and `page` parameters. You can obtain these values from the response's `next_page` and `next_max_id` fields.
+        In order to use pagination, pass the `next_max_id` value from the previous response as `max_id`.
 
         For more information, see documentation: https://docs.rocketapi.io/api/instagram/hashtag/get_media
         """
+        # Ignoring page and tab parameters as they're no longer used
         payload = {"name": name}
-        if page is not None:
-            payload["page"] = page
         if max_id is not None:
             payload["max_id"] = max_id
-        if tab is not None:
-            payload["tab"] = tab
         return self.request("instagram/hashtag/get_media", payload)
 
     def get_highlight_stories_bulk(self, highlight_ids):
@@ -561,11 +584,13 @@ class InstagramAPI(RocketAPI):
         """
         Retrieve comment likes by comment id.
 
+        All likes are returned in a single response (up to 500).
+
+        Note: The parameter max_id is kept for backward compatibility but is no longer needed.
+
         Args:
             comment_id (int): Comment id
-            max_id (str): Use for pagination
-
-        You can use the `max_id` parameter to paginate through likes (take from the `next_max_id` field of the response).
+            max_id (str): DEPRECATED - No longer needed
 
         For more information, see documentation: https://docs.rocketapi.io/api/instagram/comment/get_likes
         """
@@ -583,7 +608,7 @@ class InstagramAPI(RocketAPI):
             media_id (int): Media id
             max_id (str): Use for pagination
 
-        You can use the `max_id` parameter to paginate through replies (take from the `next_max_child_cursor` field of the response).
+        You can use the `max_id` parameter to paginate through replies (take from the `next_min_child_cursor` field of the response; more pages are available while `has_more_head_child_comments` is `True`).
 
         For more information, see documentation: https://docs.rocketapi.io/api/instagram/comment/get_replies
         """
@@ -694,13 +719,13 @@ class InstagramAPI(RocketAPI):
 
     def search_clips(self, query, max_id=None):
         """
-        Search for a specific clip with a caption that includes the query (max 12 results)
+        Search for a specific clip with a caption that includes the query
 
         Args:
             query (str): The search query
             max_id (str): Use for pagination
 
-        You can use the max_id parameter to paginate through following (take from the reels_max_id field of the response).
+        You can use the `max_id` parameter to paginate through the clips (take from the `reels_max_id` field of the response).
 
         For more information, see documentation: https://docs.rocketapi.io/api/instagram/media/search_clips
         """
